@@ -233,6 +233,10 @@ function App() {
       ...matches.map((match) => new Date(`${match.date}T00:00:00`).getFullYear()),
     ])
   ).sort((a, b) => b - a);
+  const todayMatches = useMemo(
+    () => matches.filter((match) => match.date === today).sort((a, b) => a.time.localeCompare(b.time)),
+    [matches]
+  );
 
   const openNewMatch = () => {
     setEditing(null);
@@ -493,6 +497,59 @@ function App() {
                 <X size={16} />
               </button>
             </div>
+          )}
+          {!loading && todayMatches.length > 0 && (
+            <section className="matchday-banner" aria-labelledby="matchday-heading">
+              <div className="matchday-intro">
+                <div className="matchday-label">
+                  <span className="matchday-indicator" />
+                  TODAY&apos;S MATCHDAY
+                </div>
+                <h2 id="matchday-heading">Matchday is here.</h2>
+                <p>
+                  {todayMatches.length} {todayMatches.length === 1 ? "fixture" : "fixtures"} on the
+                  calendar today.
+                </p>
+              </div>
+              <div className="matchday-fixtures">
+                {todayMatches.map((match) => {
+                  const venue = getVenueDetails(match.venue);
+                  const result =
+                    match.status === "played" &&
+                    match.teamScore !== null &&
+                    match.opponentScore !== null
+                      ? `${match.teamScore} - ${match.opponentScore} · Played`
+                      : match.time;
+                  return (
+                    <article className="matchday-fixture" key={match.id}>
+                      <div className="matchday-fixture-icon">
+                        <Swords size={17} />
+                      </div>
+                      <div className="matchday-fixture-copy">
+                        <strong>{match.opponent}</strong>
+                        <span>{match.competition || "Friendly"}</span>
+                      </div>
+                      <div className="matchday-fixture-details">
+                        <span>
+                          <Clock3 size={14} /> {result}
+                        </span>
+                        <span>
+                          <MapPin size={14} /> {venue.name || "Venue not set"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="matchday-details-button"
+                        aria-label={`View details for the match against ${match.opponent}`}
+                        onClick={() => setSelectedMatch(match)}
+                      >
+                        <ArrowUpRight size={17} />
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
           )}
 
           <section className="welcome-row">

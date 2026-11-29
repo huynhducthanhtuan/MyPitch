@@ -21,6 +21,7 @@ The match journal keeps fixtures and results in one searchable list. Each match 
 ## What You Can Track
 
 - Upcoming and completed matches, including kickoff time, venue, and competition.
+- A matchday banner when one or more matches are recorded for today.
 - Match scores and outcomes from your team's perspective.
 - Goals, assists, and minutes played for each completed match.
 - Yearly summaries and monthly goal trends.
