@@ -234,7 +234,8 @@ function App() {
     ])
   ).sort((a, b) => b - a);
   const todayMatches = useMemo(
-    () => matches.filter((match) => match.date === today).sort((a, b) => a.time.localeCompare(b.time)),
+    () =>
+      matches.filter((match) => match.date === today).sort((a, b) => a.time.localeCompare(b.time)),
     [matches]
   );
 
@@ -821,8 +822,8 @@ function App() {
                     <thead>
                       <tr>
                         <th>DATE & TIME</th>
-                        <th>OPPONENT</th>
-                        <th>VENUE / COMPETITION</th>
+                        <th>MATCHES</th>
+                        <th>VENUE</th>
                         <th>RESULT</th>
                         <th>PERSONAL STATS</th>
                         <th>STATUS</th>
@@ -835,10 +836,6 @@ function App() {
                       {visibleMatches.map((match) => {
                         const outcome = outcomeOf(match);
                         const venue = getVenueDetails(match.venue);
-                        const opponentInitial = match.opponent
-                          .trim()
-                          .charAt(0)
-                          .toLocaleUpperCase("en-US");
                         return (
                           <tr
                             key={match.id}
@@ -860,28 +857,11 @@ function App() {
                               </div>
                             </td>
                             <td>
-                              <div className="opponent-cell">
-                                <span
-                                  className={`opponent-badge ${
-                                    match.status === "scheduled"
-                                      ? "opponent-badge-logo"
-                                      : opponentInitial === "B"
-                                        ? "opponent-badge-blue"
-                                        : opponentInitial === "R"
-                                          ? "opponent-badge-red"
-                                          : ""
-                                  }`}
-                                >
-                                  {match.status === "scheduled" ? (
-                                    <img src="/scheduled-logo.png" alt="" />
-                                  ) : (
-                                    opponentInitial
-                                  )}
+                              <div className="match-competition-cell">
+                                <img className="match-competition-logo" src="/enclave.png" alt="" />
+                                <span className="match-competition">
+                                  {match.competition || "Friendly"}
                                 </span>
-                                <div>
-                                  <strong>{match.opponent}</strong>
-                                  <span>{match.competition || "Friendly"}</span>
-                                </div>
                               </div>
                             </td>
                             <td>
