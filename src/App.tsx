@@ -89,6 +89,14 @@ function formatDateWithWeekday(date: string): string {
   return `${weekday}, ${day} ${month} ${dateValue.getFullYear()}`;
 }
 
+function formatDateWithWeekdayLong(date: string): string {
+  const dateValue = new Date(`${date}T00:00:00`);
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(dateValue);
+  const day = String(dateValue.getDate());
+  const month = monthNames[dateValue.getMonth()];
+  return `${weekday}, ${day} ${month} ${dateValue.getFullYear()}`;
+}
+
 function getVenueDetails(venue: string): { name: string; url?: string } {
   const match = venue.match(/^(.*?)\s*\((https?:\/\/[^)]+)\)\s*$/i);
   if (!match) return { name: venue };
@@ -1018,14 +1026,7 @@ function App() {
             <div className="detail-info-grid">
               <div className="detail-info-item">
                 <span>DATE</span>
-                <strong>
-                  {formatDate(selectedMatch.date, {
-                    weekday: "long",
-                    month: "long",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-                </strong>
+                <strong>{formatDateWithWeekdayLong(selectedMatch.date)}</strong>
               </div>
               <div className="detail-info-item">
                 <span>KICKOFF</span>

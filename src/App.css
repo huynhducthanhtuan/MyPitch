@@ -250,6 +250,10 @@
   font-weight: 600;
   cursor: pointer;
 }
+.year-select-wrap option {
+  height: 30px;
+  padding: 5px 8px;
+}
 .year-select-wrap > svg:last-child {
   margin-left: -5px;
 }
@@ -1112,6 +1116,7 @@ tbody tr:hover {
 .outcome-text {
   font-size: 13px;
   font-weight: 600;
+  text-transform: uppercase;
 }
 .outcome-text.win {
   color: #689444;
