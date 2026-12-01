@@ -84,9 +84,9 @@ function formatDate(
 function formatDateWithWeekday(date: string): string {
   const dateValue = new Date(`${date}T00:00:00`);
   const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(dateValue);
-  const day = String(dateValue.getDate()).padStart(2, "0");
+  const day = String(dateValue.getDate());
   const month = monthLabels[dateValue.getMonth()];
-  return `${weekday} ${day} ${month} ${dateValue.getFullYear()}`;
+  return `${weekday}, ${day} ${month} ${dateValue.getFullYear()}`;
 }
 
 function getVenueDetails(venue: string): { name: string; url?: string } {
@@ -850,7 +850,7 @@ function App() {
                           >
                             <td>
                               <div className="date-cell">
-                                <strong>{formatDate(match.date)}</strong>
+                                <strong>{formatDateWithWeekday(match.date)}</strong>
                                 <span>{match.time}</span>
                               </div>
                             </td>
