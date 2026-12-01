@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Activity,
   ArrowUpRight,
+  CalendarClock,
   CalendarDays,
   Check,
   ChevronDown,
@@ -13,7 +14,6 @@ import {
   Plus,
   Search,
   Shield,
-  Sparkles,
   Swords,
   Trash2,
   Trophy,
@@ -79,6 +79,14 @@ function formatDate(
   options: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short" }
 ) {
   return new Intl.DateTimeFormat("en-US", options).format(new Date(`${date}T00:00:00`));
+}
+
+function formatDateWithWeekday(date: string): string {
+  const dateValue = new Date(`${date}T00:00:00`);
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(dateValue);
+  const day = String(dateValue.getDate()).padStart(2, "0");
+  const month = monthLabels[dateValue.getMonth()];
+  return `${weekday} ${day} ${month} ${dateValue.getFullYear()}`;
 }
 
 function getVenueDetails(venue: string): { name: string; url?: string } {
@@ -514,10 +522,7 @@ function App() {
                       ? `${match.teamScore} - ${match.opponentScore} · Played`
                       : match.time;
                   return (
-                    <article
-                      className="matchday-fixture"
-                      key={match.date}
-                    >
+                    <article className="matchday-fixture" key={match.date}>
                       <div className="matchday-fixture-icon">
                         <Swords size={17} />
                       </div>
@@ -561,11 +566,9 @@ function App() {
               </p>
             </div>
             <div className="welcome-note">
-              <Sparkles size={16} />
+              <CalendarClock size={16} />
               <span>
-                Stats update
-                <br />
-                <strong>after every match</strong>
+                <strong>{formatDateWithWeekday(today)}</strong>
               </span>
             </div>
           </section>
