@@ -220,7 +220,7 @@ function App() {
       .filter(
         (match) =>
           !term ||
-          `${match.opponent} ${match.venue} ${match.competition} ${formatDate(match.date)}`
+          `${match.venue} ${match.competition} ${formatDate(match.date)}`
             .toLocaleLowerCase("en-US")
             .includes(term)
       )
@@ -263,7 +263,6 @@ function App() {
     const submittedVenue = getVenueDetails(String(formData.get("venue") ?? "").trim());
     const venueUrl = submittedVenue.url ?? String(formData.get("venueUrl") ?? "");
     const draft: MatchDraft = {
-      opponent: String(formData.get("opponent") ?? "").trim(),
       competition: String(formData.get("competition") ?? "").trim(),
       date: String(formData.get("date") ?? ""),
       time: String(formData.get("time") ?? ""),
@@ -294,20 +293,13 @@ function App() {
       setError("Stats and scores must be non-negative integers.");
       return;
     }
-    if (editing && !editing.id) {
-      setError(
-        "This match has no ID and cannot be updated. Add an ID to the API record before editing it."
-      );
-      return;
-    }
-
     setSaving(true);
     setError("");
     try {
-      const saved = await saveMatch(draft, editing?.id);
+      const saved = await saveMatch(draft, editing?.date);
       setMatches((previous) =>
         editing
-          ? previous.map((match) => (match.id === editing.id ? saved : match))
+          ? previous.map((match) => (match.date === editing.date ? saved : match))
           : [...previous, saved]
       );
       setModalOpen(false);
@@ -320,11 +312,11 @@ function App() {
   };
 
   const handleDelete = async (match: MatchRecord) => {
-    if (!match.id || !window.confirm(`Delete the match against ${match.opponent}?`)) return;
+    if (!window.confirm(`Delete the match on ${formatDate(match.date)}?`)) return;
     setError("");
     try {
-      await deleteMatch(match.id);
-      setMatches((previous) => previous.filter((item) => item.id !== match.id));
+      await deleteMatch(match.date);
+      setMatches((previous) => previous.filter((item) => item.date !== match.date));
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Unable to delete the match.");
     }
@@ -522,13 +514,16 @@ function App() {
                       ? `${match.teamScore} - ${match.opponentScore} · Played`
                       : match.time;
                   return (
-                    <article className="matchday-fixture" key={match.id}>
+                    <article
+                      className="matchday-fixture"
+                      key={match.date}
+                    >
                       <div className="matchday-fixture-icon">
                         <Swords size={17} />
                       </div>
                       <div className="matchday-fixture-copy">
-                        <strong>{match.opponent}</strong>
-                        <span>{match.competition || "Friendly"}</span>
+                        <strong>{match.competition || "Friendly"}</strong>
+                        <span>{formatDate(match.date)}</span>
                       </div>
                       <div className="matchday-fixture-details">
                         <span>
@@ -541,7 +536,7 @@ function App() {
                       <button
                         type="button"
                         className="matchday-details-button"
-                        aria-label={`View details for the match against ${match.opponent}`}
+                        aria-label={`View match details for ${formatDate(match.date)}`}
                         onClick={() => setSelectedMatch(match)}
                       >
                         <ArrowUpRight size={17} />
@@ -774,7 +769,7 @@ function App() {
                   <input
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search opponent, venue, or date..."
+                    placeholder="Search competition, venue, or date..."
                   />
                 </label>
                 <button
@@ -822,7 +817,7 @@ function App() {
                     <thead>
                       <tr>
                         <th>DATE & TIME</th>
-                        <th>MATCHES</th>
+                        <th>COMPETITION</th>
                         <th>VENUE</th>
                         <th>RESULT</th>
                         <th>PERSONAL STATS</th>
@@ -838,7 +833,7 @@ function App() {
                         const venue = getVenueDetails(match.venue);
                         return (
                           <tr
-                            key={match.id}
+                            key={match.date}
                             className="match-row"
                             tabIndex={0}
                             onClick={() => setSelectedMatch(match)}
@@ -941,7 +936,7 @@ function App() {
                                   type="button"
                                   className="icon-button"
                                   disabled
-                                  aria-label={`Edit match against ${match.opponent}`}
+                                  aria-label={`Edit match on ${formatDate(match.date)}`}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     openEditMatch(match);
@@ -953,7 +948,7 @@ function App() {
                                   type="button"
                                   className="icon-button delete-action"
                                   disabled
-                                  aria-label={`Delete match against ${match.opponent}`}
+                                  aria-label={`Delete match on ${formatDate(match.date)}`}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     void handleDelete(match);
@@ -1071,7 +1066,7 @@ function App() {
                     <strong className="team-score">{selectedMatch.teamScore}</strong>
                     <span className="score-separator">-</span>
                     <span className="opponent-score">{selectedMatch.opponentScore}</span>
-                    <span>Opponent team</span>
+                    <span>Other team</span>
                   </div>
                 </div>
 
@@ -1140,25 +1135,19 @@ function App() {
                 <X size={19} />
               </button>
             </div>
-            <form key={editing?.id ?? "new-match"} onSubmit={(event) => void handleSave(event)}>
+            <form key={editing?.date ?? "new-match"} onSubmit={(event) => void handleSave(event)}>
               <div className="form-grid">
-                <label className="form-field form-full">
-                  <span>
-                    Opponent <b>*</b>
-                  </span>
-                  <input
-                    name="opponent"
-                    required
-                    placeholder="e.g. FC Riverside"
-                    defaultValue={editing?.opponent ?? ""}
-                    autoFocus
-                  />
-                </label>
                 <label className="form-field">
                   <span>
                     Match date <b>*</b>
                   </span>
-                  <input name="date" type="date" required defaultValue={editing?.date ?? today} />
+                  <input
+                    name="date"
+                    type="date"
+                    required
+                    defaultValue={editing?.date ?? today}
+                    autoFocus
+                  />
                 </label>
                 <label className="form-field">
                   <span>
@@ -1204,7 +1193,7 @@ function App() {
                   <div className="result-fields-title">
                     <span>MATCH SCORE</span>
                     <span>
-                      Your team <ArrowUpRight size={13} /> Opponent
+                      Your team <ArrowUpRight size={13} /> Other team
                     </span>
                   </div>
                   <div className="score-inputs">
@@ -1225,7 +1214,7 @@ function App() {
                       min="0"
                       step="1"
                       required
-                      aria-label="Opponent score"
+                      aria-label="Other team score"
                       placeholder="0"
                       defaultValue={editing?.opponentScore ?? ""}
                     />

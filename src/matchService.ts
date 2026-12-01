@@ -1,8 +1,6 @@
 export type MatchStatus = "scheduled" | "played";
 
 export interface MatchRecord {
-  id?: string;
-  opponent: string;
   competition: string;
   date: string;
   time: string;
@@ -15,7 +13,8 @@ export interface MatchRecord {
   minutes: number;
 }
 
-export type MatchDraft = Omit<MatchRecord, "id">;
+export type MatchDraft = MatchRecord;
+type MatchInput = Omit<MatchRecord, "competition"> & { competition?: string };
 
 const storageKey = "mypitch.matches.v1";
 const mockApiUrl = import.meta.env.VITE_MOCKAPI_URL?.trim();
@@ -24,12 +23,11 @@ export function getDataMode(): "local" | "mockapi" {
   return mockApiUrl ? "mockapi" : "local";
 }
 
-function hasMatchFields(value: unknown): value is Omit<MatchRecord, "id"> {
-  if (!value || typeof value !== "object") return false;
+function isMatchInput(value: unknown): value is MatchInput {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const match = value as Record<string, unknown>;
   return (
-    typeof match.opponent === "string" &&
-    typeof match.competition === "string" &&
+    (!("competition" in match) || typeof match.competition === "string") &&
     typeof match.date === "string" &&
     typeof match.time === "string" &&
     typeof match.venue === "string" &&
@@ -42,19 +40,34 @@ function hasMatchFields(value: unknown): value is Omit<MatchRecord, "id"> {
   );
 }
 
-function isMatchRecord(value: unknown): value is MatchRecord {
-  return hasMatchFields(value) && (!("id" in value) || typeof value.id === "string");
+function normalizeMatch(match: MatchInput): MatchRecord {
+  return {
+    competition: match.competition ?? "",
+    date: match.date,
+    time: match.time,
+    venue: match.venue,
+    status: match.status,
+    teamScore: match.teamScore,
+    opponentScore: match.opponentScore,
+    goals: match.goals,
+    assists: match.assists,
+    minutes: match.minutes,
+  };
 }
 
-function isLocalMatchRecord(value: unknown): value is Omit<MatchRecord, "id"> & { id?: string } {
-  return hasMatchFields(value) && (!("id" in value) || typeof value.id === "string");
+function assertUniqueDates(matches: MatchRecord[]) {
+  if (new Set(matches.map((match) => match.date)).size !== matches.length) {
+    throw new Error("Match dates must be unique because date is the match key.");
+  }
 }
 
 function parseMatches(value: unknown): MatchRecord[] {
-  if (!Array.isArray(value) || !value.every(isMatchRecord)) {
+  if (!Array.isArray(value) || !value.every(isMatchInput)) {
     throw new Error("Received data is not in the expected match format.");
   }
-  return value;
+  const matches = value.map(normalizeMatch);
+  assertUniqueDates(matches);
+  return matches;
 }
 
 function readLocalMatches(): MatchRecord[] {
@@ -62,15 +75,17 @@ function readLocalMatches(): MatchRecord[] {
   if (!stored) return [];
 
   const parsed: unknown = JSON.parse(stored);
-  if (!Array.isArray(parsed) || !parsed.every(isLocalMatchRecord)) {
+  if (!Array.isArray(parsed) || !parsed.every(isMatchInput)) {
     throw new Error("Received data is not in the expected match format.");
   }
 
-  const needsMigration = parsed.some((match) => !match.id?.trim());
-  const matches: MatchRecord[] = parsed.map((match) => ({
-    ...match,
-    id: match.id?.trim() ? match.id : crypto.randomUUID(),
-  }));
+  const needsMigration = parsed.some(
+    (match) =>
+      match.competition === undefined ||
+      Object.keys(match).length !== Object.keys(normalizeMatch(match)).length
+  );
+  const matches = parsed.map(normalizeMatch);
+  assertUniqueDates(matches);
   if (needsMigration) writeLocalMatches(matches);
   return matches;
 }
@@ -93,9 +108,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function apiUrl(id?: string) {
+function apiUrl(date?: string) {
   if (!mockApiUrl) throw new Error("MockAPI URL is not configured.");
-  return id ? `${mockApiUrl.replace(/\/$/, "")}/${encodeURIComponent(id)}` : mockApiUrl;
+  return date ? `${mockApiUrl.replace(/\/$/, "")}/${encodeURIComponent(date)}` : mockApiUrl;
 }
 
 export async function getMatches(): Promise<MatchRecord[]> {
@@ -103,36 +118,53 @@ export async function getMatches(): Promise<MatchRecord[]> {
   return parseMatches(await request<unknown>(apiUrl()));
 }
 
-export async function saveMatch(draft: MatchDraft, id?: string): Promise<MatchRecord> {
+export async function saveMatch(draft: MatchDraft, originalDate?: string): Promise<MatchRecord> {
   if (!mockApiUrl) {
     const matches = readLocalMatches();
-    if (id) {
-      const matchIndex = matches.findIndex((match) => match.id === id);
+    if (originalDate !== undefined) {
+      const matchIndex = matches.findIndex((match) => match.date === originalDate);
       if (matchIndex === -1) throw new Error("The match to update was not found.");
-      const saved: MatchRecord = { ...draft, id };
-      writeLocalMatches(matches.map((match) => (match.id === id ? saved : match)));
+      if (draft.date !== originalDate && matches.some((match) => match.date === draft.date)) {
+        throw new Error("A match already exists on this date.");
+      }
+      const saved: MatchRecord = { ...draft };
+      writeLocalMatches(matches.map((match) => (match.date === originalDate ? saved : match)));
       return saved;
     }
 
-    const saved: MatchRecord = { ...draft, id: crypto.randomUUID() };
+    if (matches.some((match) => match.date === draft.date)) {
+      throw new Error("A match already exists on this date.");
+    }
+    const saved: MatchRecord = { ...draft };
     writeLocalMatches([...matches, saved]);
     return saved;
   }
-  const saved = await request<unknown>(apiUrl(id), {
-    method: id ? "PUT" : "POST",
+
+  const matches = await getMatches();
+  if (originalDate !== undefined && !matches.some((match) => match.date === originalDate)) {
+    throw new Error("The match to update was not found.");
+  }
+  if (matches.some((match) => match.date === draft.date && match.date !== originalDate)) {
+    throw new Error("A match already exists on this date.");
+  }
+
+  const saved = await request<unknown>(apiUrl(originalDate), {
+    method: originalDate === undefined ? "POST" : "PUT",
     body: JSON.stringify(draft),
   });
-  if (!isMatchRecord(saved))
+  if (!isMatchInput(saved))
     throw new Error("MockAPI saved the match but returned data in an unexpected format.");
-  if (id && saved.id !== id)
-    throw new Error("MockAPI returned a different match ID during the update.");
-  return saved;
+  const normalized = normalizeMatch(saved);
+  if (normalized.date !== draft.date) {
+    throw new Error("The API saved the match with a different date than requested.");
+  }
+  return normalized;
 }
 
-export async function deleteMatch(id: string): Promise<void> {
+export async function deleteMatch(date: string): Promise<void> {
   if (!mockApiUrl) {
-    writeLocalMatches(readLocalMatches().filter((match) => match.id !== id));
+    writeLocalMatches(readLocalMatches().filter((match) => match.date !== date));
     return;
   }
-  await request<void>(apiUrl(id), { method: "DELETE" });
+  await request<void>(apiUrl(date), { method: "DELETE" });
 }

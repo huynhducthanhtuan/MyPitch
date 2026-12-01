@@ -14,7 +14,7 @@ The dashboard highlights matches played, goals, assists, minutes, and the team's
 
 ### Match Journal
 
-The match journal keeps fixtures and results in one searchable list. Each match includes its date, opponent, venue, score, personal stats, and status.
+The match journal keeps fixtures and results in one searchable list. Each match includes its date, venue, competition, score, personal stats, and status.
 
 <img width="1905" height="832" alt="image" src="https://github.com/user-attachments/assets/20a95b9b-cdff-4c1d-96f0-bf440b8c5005" />
 
