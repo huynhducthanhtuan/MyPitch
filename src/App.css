@@ -1062,7 +1062,14 @@ tbody tr:hover {
   width: 31px;
   height: 31px;
   flex: 0 0 auto;
-  object-fit: contain;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #eef5ef;
+  color: #5f7567;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
 }
 .match-competition {
   min-width: 0;

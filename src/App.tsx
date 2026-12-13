@@ -864,7 +864,9 @@ function App() {
                             </td>
                             <td>
                               <div className="match-competition-cell">
-                                <img className="match-competition-logo" src="/enclave.png" alt="" />
+                                <span className="match-competition-logo" aria-hidden="true">
+                                  {(match.competition || "Friendly").trim().charAt(0).toUpperCase()}
+                                </span>
                                 <span className="match-competition">
                                   {match.competition || "Friendly"}
                                 </span>
