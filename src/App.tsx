@@ -1031,7 +1031,7 @@ function App() {
                 <strong>{formatDateWithWeekdayLong(selectedMatch.date)}</strong>
               </div>
               <div className="detail-info-item">
-                <span>KICKOFF</span>
+                <span>TIME</span>
                 <strong>{selectedMatch.time}</strong>
               </div>
               <div className="detail-info-item">
@@ -1157,7 +1157,7 @@ function App() {
                 </label>
                 <label className="form-field">
                   <span>
-                    Kickoff time <b>*</b>
+                    Time <b>*</b>
                   </span>
                   <input name="time" type="time" required defaultValue={editing?.time ?? "18:00"} />
                 </label>
