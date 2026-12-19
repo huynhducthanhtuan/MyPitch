@@ -4,6 +4,14 @@ MyPitch is a personal football journal that helps players keep their season in o
 
 The website brings match history and performance statistics together in a clear dashboard, with a month-by-month view for looking back at progress throughout the year.
 
+## Firestore setup
+
+Add the Firebase Web app configuration to `.env` using the `VITE_FIREBASE_*` variables from `.env.example`. The app reads and writes documents in the `matches` collection; document fields should keep the existing match field names (`competition`, `date`, `time`, `venue`, `status`, `teamScore`, `opponentScore`, `goals`, `assists`, and `minutes`).
+
+Configure Firestore security rules for the access model you intend to use. Do not put the service account private key or `service_account.json` in a browser/Vite environment.
+
+This repository includes `firestore.rules` for the current unauthenticated app. Deploy it with Firebase CLI (`firebase deploy --only firestore:rules`) before using the app. The included rules allow public read/write access to `matches`; use stricter authenticated or per-user rules before deploying sensitive or public production data.
+
 ## Website Preview
 
 ### Season Dashboard

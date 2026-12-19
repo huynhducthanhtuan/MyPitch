@@ -1,3 +1,16 @@
+import { getApp, getApps, initializeApp } from "firebase/app";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  getFirestore,
+  query,
+  setDoc,
+  where,
+  type Firestore,
+} from "firebase/firestore";
+
 export type MatchStatus = "scheduled" | "played";
 
 export interface MatchRecord {
@@ -17,10 +30,68 @@ export type MatchDraft = MatchRecord;
 type MatchInput = Omit<MatchRecord, "competition"> & { competition?: string };
 
 const storageKey = "mypitch.matches.v1";
-const mockApiUrl = import.meta.env.VITE_MOCKAPI_URL?.trim();
+const firestoreCollectionName = "matches";
+const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+};
+const hasFirestoreConfig = Boolean(
+  firebaseConfig.apiKey &&
+  firebaseConfig.authDomain &&
+  firebaseConfig.projectId &&
+  firebaseConfig.appId
+);
 
-export function getDataMode(): "local" | "mockapi" {
-  return mockApiUrl ? "mockapi" : "local";
+export function getDataMode(): "local" | "firestore" {
+  if (hasFirestoreConfig) return "firestore";
+  return "local";
+}
+
+function getFirestoreDb(): Firestore {
+  if (!hasFirestoreConfig) throw new Error("Firestore configuration is incomplete.");
+  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  return getFirestore(app);
+}
+
+function firestoreError(error: unknown): Error {
+  const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+  if (code === "permission-denied" || code === "firestore/permission-denied") {
+    return new Error(
+      "Firestore denied access. Deploy firestore.rules and verify the rules allow access to the matches collection."
+    );
+  }
+  return error instanceof Error ? error : new Error("Unable to access Firestore.");
+}
+
+async function withFirestoreError<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    throw firestoreError(error);
+  }
+}
+
+async function readFirestoreMatches(): Promise<MatchRecord[]> {
+  try {
+    const snapshot = await getDocs(collection(getFirestoreDb(), firestoreCollectionName));
+    return parseMatches(snapshot.docs.map((matchDoc) => matchDoc.data()));
+  } catch (error) {
+    throw firestoreError(error);
+  }
+}
+
+async function findFirestoreMatch(date: string) {
+  return withFirestoreError(async () => {
+    const db = getFirestoreDb();
+    const snapshot = await getDocs(
+      query(collection(db, firestoreCollectionName), where("date", "==", date))
+    );
+    return snapshot.docs[0];
+  });
 }
 
 function isMatchInput(value: unknown): value is MatchInput {
@@ -94,77 +165,66 @@ function writeLocalMatches(matches: MatchRecord[]) {
   window.localStorage.setItem(storageKey, JSON.stringify(matches));
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `MockAPI returned an error (${response.status}). Check the URL, resource, and access permissions.`
-    );
-  }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
-}
-
-function apiUrl(date?: string) {
-  if (!mockApiUrl) throw new Error("MockAPI URL is not configured.");
-  return date ? `${mockApiUrl.replace(/\/$/, "")}/${encodeURIComponent(date)}` : mockApiUrl;
-}
-
 export async function getMatches(): Promise<MatchRecord[]> {
-  if (!mockApiUrl) return readLocalMatches();
-  return parseMatches(await request<unknown>(apiUrl()));
+  if (hasFirestoreConfig) return readFirestoreMatches();
+  return readLocalMatches();
 }
 
 export async function saveMatch(draft: MatchDraft, originalDate?: string): Promise<MatchRecord> {
-  if (!mockApiUrl) {
-    const matches = readLocalMatches();
-    if (originalDate !== undefined) {
-      const matchIndex = matches.findIndex((match) => match.date === originalDate);
-      if (matchIndex === -1) throw new Error("The match to update was not found.");
-      if (draft.date !== originalDate && matches.some((match) => match.date === draft.date)) {
+  if (hasFirestoreConfig) {
+    return withFirestoreError(async () => {
+      const matches = await readFirestoreMatches();
+      if (originalDate !== undefined) {
+        if (!matches.some((match) => match.date === originalDate)) {
+          throw new Error("The match to update was not found.");
+        }
+      }
+      if (matches.some((match) => match.date === draft.date && match.date !== originalDate)) {
         throw new Error("A match already exists on this date.");
       }
-      const saved: MatchRecord = { ...draft };
-      writeLocalMatches(matches.map((match) => (match.date === originalDate ? saved : match)));
-      return saved;
-    }
 
-    if (matches.some((match) => match.date === draft.date)) {
+      const db = getFirestoreDb();
+      if (originalDate !== undefined) {
+        const existingDoc = await findFirestoreMatch(originalDate);
+        if (!existingDoc) throw new Error("The match to update was not found.");
+        await setDoc(doc(db, firestoreCollectionName, existingDoc.id), draft);
+        return { ...draft };
+      }
+
+      await setDoc(doc(collection(db, firestoreCollectionName), draft.date), draft);
+      return { ...draft };
+    });
+  }
+
+  const matches = readLocalMatches();
+  if (originalDate !== undefined) {
+    const matchIndex = matches.findIndex((match) => match.date === originalDate);
+    if (matchIndex === -1) throw new Error("The match to update was not found.");
+    if (draft.date !== originalDate && matches.some((match) => match.date === draft.date)) {
       throw new Error("A match already exists on this date.");
     }
     const saved: MatchRecord = { ...draft };
-    writeLocalMatches([...matches, saved]);
+    writeLocalMatches(matches.map((match) => (match.date === originalDate ? saved : match)));
     return saved;
   }
 
-  const matches = await getMatches();
-  if (originalDate !== undefined && !matches.some((match) => match.date === originalDate)) {
-    throw new Error("The match to update was not found.");
-  }
-  if (matches.some((match) => match.date === draft.date && match.date !== originalDate)) {
+  if (matches.some((match) => match.date === draft.date)) {
     throw new Error("A match already exists on this date.");
   }
-
-  const saved = await request<unknown>(apiUrl(originalDate), {
-    method: originalDate === undefined ? "POST" : "PUT",
-    body: JSON.stringify(draft),
-  });
-  if (!isMatchInput(saved))
-    throw new Error("MockAPI saved the match but returned data in an unexpected format.");
-  const normalized = normalizeMatch(saved);
-  if (normalized.date !== draft.date) {
-    throw new Error("The API saved the match with a different date than requested.");
-  }
-  return normalized;
+  const saved: MatchRecord = { ...draft };
+  writeLocalMatches([...matches, saved]);
+  return saved;
 }
 
 export async function deleteMatch(date: string): Promise<void> {
-  if (!mockApiUrl) {
-    writeLocalMatches(readLocalMatches().filter((match) => match.date !== date));
-    return;
+  if (hasFirestoreConfig) {
+    return withFirestoreError(async () => {
+      const existingDoc = await findFirestoreMatch(date);
+      if (existingDoc) {
+        await deleteDoc(doc(getFirestoreDb(), firestoreCollectionName, existingDoc.id));
+      }
+    });
   }
-  await request<void>(apiUrl(date), { method: "DELETE" });
+
+  writeLocalMatches(readLocalMatches().filter((match) => match.date !== date));
 }

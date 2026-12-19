@@ -485,9 +485,6 @@ function App() {
             <div className="connection-banner">
               <span className="connection-dot" />
               Preview mode — your data is stored in this browser.
-              <span>
-                Add <code>VITE_MOCKAPI_URL</code> to sync with MockAPI.
-              </span>
             </div>
           )}
           {error && (
