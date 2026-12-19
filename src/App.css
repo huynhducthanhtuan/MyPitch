@@ -7,6 +7,10 @@
   --sidebar: #14251d;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 #root {
   min-height: 100vh;
 }
@@ -156,6 +160,7 @@
   border-radius: 50%;
   font-size: 10px;
   font-weight: 700;
+  object-fit: cover;
 }
 .profile-copy {
   display: grid;
@@ -228,6 +233,115 @@
   align-items: center;
   gap: 12px;
 }
+.google-login-button,
+.account-button {
+  display: inline-flex;
+  height: 35px;
+  align-items: center;
+  gap: 8px;
+  color: #334138;
+  background: #fff;
+  border: 1px solid #dfe5df;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.google-login-button {
+  padding: 0 12px 0 8px;
+  cursor: pointer;
+}
+.google-login-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.google-mark {
+  display: grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+  color: #4285f4;
+  background: #fff;
+  border: 1px solid #e1e5e1;
+  border-radius: 50%;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+.account-button {
+  max-width: 190px;
+  padding: 3px 9px 3px 3px;
+}
+.account-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.account-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 120px;
+  padding: 6px;
+  visibility: hidden;
+  background: #fff;
+  border: 1px solid #dfe5df;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(31, 46, 37, 0.16);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+.account-menu:hover .account-dropdown,
+.account-menu:focus-within .account-dropdown {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+}
+.account-dropdown button {
+  width: 100%;
+  padding: 8px 10px;
+  color: #b23b32;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.account-dropdown button:hover {
+  background: #fff1ef;
+}
+.account-dropdown button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.account-button img,
+.account-button > span {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+}
+.account-button img {
+  object-fit: cover;
+}
+.account-button > span {
+  display: grid;
+  place-items: center;
+  color: #203328;
+  background: #d3e2ca;
+  font-size: 10px;
+}
+.account-button strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.year-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
 .year-select-wrap {
   display: flex;
   height: 35px;
@@ -238,24 +352,57 @@
   background: #fff;
   border: 1px solid #e6e9e5;
   border-radius: 7px;
-}
-.year-select-wrap select {
-  width: 54px;
-  color: #26372c;
-  background: transparent;
-  border: 0;
-  outline: 0;
-  appearance: none;
-  font-size: 11px;
-  font-weight: 600;
   cursor: pointer;
 }
-.year-select-wrap option {
-  height: 30px;
-  padding: 5px 8px;
+.year-select-wrap strong {
+  min-width: 34px;
+  color: #26372c;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
 }
 .year-select-wrap > svg:last-child {
   margin-left: -5px;
+}
+.year-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 120px;
+  padding: 6px;
+  visibility: hidden;
+  background: #fff;
+  border: 1px solid #dfe5df;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(31, 46, 37, 0.16);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+.year-menu:hover .year-dropdown,
+.year-menu.open .year-dropdown {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+}
+.year-dropdown button {
+  width: 100%;
+  padding: 8px 10px;
+  color: #26372c;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.year-dropdown button:hover,
+.year-dropdown button.active {
+  background: #edf4e8;
+  color: #21432f;
 }
 .button {
   display: inline-flex;
@@ -1305,6 +1452,53 @@ tbody tr:hover {
   box-shadow: 0 22px 70px rgba(12, 28, 17, 0.22);
   overflow-y: auto;
 }
+.delete-confirm-modal {
+  width: min(100%, 390px);
+  padding: 28px;
+  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 13px;
+  box-shadow: 0 22px 70px rgba(12, 28, 17, 0.22);
+  text-align: center;
+}
+.delete-confirm-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
+  place-items: center;
+  color: #b42318;
+  background: #fee4e2;
+  border-radius: 50%;
+}
+.delete-confirm-modal h2 {
+  margin: 0;
+  color: #26372c;
+  font-size: 20px;
+}
+.delete-confirm-modal p {
+  margin: 10px 0 22px;
+  color: #69756e;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.delete-confirm-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.delete-confirm-button {
+  color: #fff;
+  background: #d92d20;
+  border-color: #d92d20;
+}
+.delete-confirm-button:hover {
+  background: #b42318;
+}
+.delete-confirm-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
 .detail-modal {
   width: min(100%, 620px);
 }
@@ -1787,6 +1981,24 @@ tbody tr:hover {
   }
   .topbar-actions {
     gap: 6px;
+  }
+  .google-login-button {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+    overflow: hidden;
+    font-size: 0;
+  }
+  .account-button {
+    max-width: 34px;
+    width: 34px;
+    padding: 3px;
+  }
+  .account-dropdown {
+    min-width: 110px;
+  }
+  .account-button strong {
+    display: none;
   }
   .top-add {
     width: 34px;

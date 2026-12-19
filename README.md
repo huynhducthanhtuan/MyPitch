@@ -8,6 +8,10 @@ The website brings match history and performance statistics together in a clear 
 
 Add the Firebase Web app configuration to `.env` using the `VITE_FIREBASE_*` variables from `.env.example`. The app reads and writes documents in the `matches` collection; document fields should keep the existing match field names (`competition`, `date`, `time`, `venue`, `status`, `teamScore`, `opponentScore`, `goals`, `assists`, and `minutes`).
 
+Google sign-in is available from the topbar. Enable the Google provider in Firebase Authentication and add each local/production hostname to Firebase Authentication's authorized domains (for example `localhost`). Signed-in account details remain visible in the topbar; users can sign out from the sidebar profile.
+
+Set `VITE_ADMIN_EMAIL` in `.env` to the Google email allowed to add, edit, and delete matches. The app hides these controls for other signed-in users and signed-out visitors. Firebase Security Rules should independently enforce the same email restriction for production data.
+
 Configure Firestore security rules for the access model you intend to use. Do not put the service account private key or `service_account.json` in a browser/Vite environment.
 
 This repository includes `firestore.rules` for the current unauthenticated app. Deploy it with Firebase CLI (`firebase deploy --only firestore:rules`) before using the app. The included rules allow public read/write access to `matches`; use stricter authenticated or per-user rules before deploying sensitive or public production data.

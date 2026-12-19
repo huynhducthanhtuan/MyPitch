@@ -28,6 +28,13 @@ import {
   type MatchRecord,
   type MatchStatus,
 } from "./matchService";
+import {
+  hasAuthConfig,
+  observeAuthState,
+  signInWithGoogle,
+  signOutUser,
+} from "./authService";
+import type { User } from "firebase/auth";
 import "./App.css";
 
 const currentYear = new Date().getFullYear();
@@ -137,9 +144,63 @@ function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<MatchRecord | null>(null);
   const [selectedMatch, setSelectedMatch] = useState<MatchRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<MatchRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [formStatus, setFormStatus] = useState<MatchStatus>("scheduled");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [yearMenuOpen, setYearMenuOpen] = useState(false);
+  const adminEmail = String(import.meta.env.VITE_ADMIN_EMAIL ?? "").trim().toLowerCase();
+  const isAdmin =
+    Boolean(adminEmail) && Boolean(user?.email) && user?.email?.toLowerCase() === adminEmail;
+
+  useEffect(
+    () =>
+      observeAuthState((nextUser) => {
+        setUser(nextUser);
+      }),
+    []
+  );
+
+  const handleGoogleLogin = async () => {
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (loginError) {
+      setAuthError(
+        loginError instanceof Error ? loginError.message : "Unable to sign in with Google."
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      await signOutUser();
+    } catch (logoutError) {
+      setAuthError(
+        logoutError instanceof Error ? logoutError.message : "Unable to sign out."
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const userInitials =
+    user?.displayName
+      ?.split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((name) => name[0])
+      .join("")
+      .toUpperCase() ?? "TT";
 
   const loadMatches = async () => {
     setLoading(true);
@@ -248,7 +309,7 @@ function App() {
       currentYear,
       ...matches.map((match) => new Date(`${match.date}T00:00:00`).getFullYear()),
     ])
-  ).sort((a, b) => b - a);
+  ).sort((a, b) => a - b);
   const todayMatches = useMemo(
     () =>
       matches.filter((match) => match.date === today).sort((a, b) => a.time.localeCompare(b.time)),
@@ -256,12 +317,14 @@ function App() {
   );
 
   const openNewMatch = () => {
+    if (!isAdmin) return;
     setEditing(null);
     setFormStatus("scheduled");
     setModalOpen(true);
   };
 
   const openEditMatch = (match: MatchRecord) => {
+    if (!isAdmin) return;
     setEditing(match);
     setFormStatus(match.status);
     setModalOpen(true);
@@ -269,6 +332,7 @@ function App() {
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!isAdmin) return;
     const formData = new FormData(event.currentTarget);
     const readNumber = (field: string, fallback = 0) => {
       const value = String(formData.get(field) ?? "").trim();
@@ -278,10 +342,17 @@ function App() {
     const opponentScore = formData.get("opponentScore");
     const submittedVenue = getVenueDetails(String(formData.get("venue") ?? "").trim());
     const venueUrl = submittedVenue.url ?? String(formData.get("venueUrl") ?? "");
+    const time = String(formData.get("time") ?? "").trim().replace(/\s*-\s*/, " - ");
+    const timeRangePattern =
+      /^([01]\d|2[0-3]):[0-5]\d - ([01]\d|2[0-3]):[0-5]\d$/;
+    if (!timeRangePattern.test(time)) {
+      setError("Enter time in the format hh:mm - hh:mm.");
+      return;
+    }
     const draft: MatchDraft = {
       competition: String(formData.get("competition") ?? "").trim(),
       date: String(formData.get("date") ?? ""),
-      time: String(formData.get("time") ?? ""),
+      time,
       venue:
         venueUrl && submittedVenue.name
           ? `${submittedVenue.name} (${venueUrl})`
@@ -328,13 +399,17 @@ function App() {
   };
 
   const handleDelete = async (match: MatchRecord) => {
-    if (!window.confirm(`Delete the match on ${formatDate(match.date)}?`)) return;
+    if (!isAdmin) return;
+    setDeleting(true);
     setError("");
     try {
       await deleteMatch(match.date);
       setMatches((previous) => previous.filter((item) => item.date !== match.date));
+      setDeleteTarget(null);
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Unable to delete the match.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -411,17 +486,22 @@ function App() {
             <ChevronDown size={15} />
           </div>
           <div className="player-profile">
-            <div className="profile-avatar">TT</div>
+            {user?.photoURL ? (
+              <img className="profile-avatar" src={user.photoURL} alt="" referrerPolicy="no-referrer" />
+            ) : (
+              <div className="profile-avatar">{userInitials}</div>
+            )}
             <div className="profile-copy">
-              <strong>Thanh Tuấn</strong>
-              <span>Player profile</span>
+              <strong>{user?.displayName ?? "Thanh Tuấn"}</strong>
+              <span>{user ? "Google account" : "Player profile"}</span>
             </div>
             <button
               type="button"
               className="icon-button profile-menu"
-              aria-label="Profile information"
+              aria-label={user ? "Sign out" : "Profile information"}
+              onClick={user ? () => void handleLogout() : undefined}
             >
-              <Menu size={17} />
+              {user ? <X size={17} /> : <Menu size={17} />}
             </button>
           </div>
         </div>
@@ -451,36 +531,90 @@ function App() {
             <strong>Overview</strong>
           </div>
           <div className="topbar-actions">
-            <label className="year-select-wrap">
-              <span className="sr-only">Choose year</span>
-              <CalendarDays size={16} />
-              <select
-                value={year}
-                onChange={(event) => {
-                  setYear(Number(event.target.value));
-                  setSelectedMonth(null);
-                }}
-              >
-                {years.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={14} />
-            </label>
-            <button
-              type="button"
-              className="button button-primary top-add add-match-button"
-              disabled
-              onClick={openNewMatch}
+            <div
+              className={`year-menu ${yearMenuOpen ? "open" : ""}`}
+              onMouseLeave={() => setYearMenuOpen(false)}
             >
-              <Plus size={17} /> Add match
-            </button>
+              <span className="sr-only">Choose year</span>
+              <button
+                type="button"
+                className="year-select-wrap"
+                aria-haspopup="listbox"
+                aria-expanded={yearMenuOpen}
+                onClick={() => setYearMenuOpen((open) => !open)}
+              >
+                <CalendarDays size={16} />
+                <strong>{year}</strong>
+                <ChevronDown size={14} />
+              </button>
+              <div className="year-dropdown" role="listbox" aria-label="Choose year">
+                {years.map((item) => (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={item === year}
+                    className={item === year ? "active" : ""}
+                    key={item}
+                    onClick={() => {
+                      setYear(item);
+                      setSelectedMonth(null);
+                      setYearMenuOpen(false);
+                    }}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {user ? (
+              <div className="account-menu">
+                <div className="account-button" aria-label={`Signed in as ${user.displayName ?? user.email ?? "Account"}`}>
+                  {user.photoURL ? (
+                    <img src={user.photoURL} alt="" referrerPolicy="no-referrer" />
+                  ) : (
+                    <span>{userInitials}</span>
+                  )}
+                  <strong>{user.displayName ?? user.email ?? "Account"}</strong>
+                </div>
+                <div className="account-dropdown">
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    disabled={authLoading}
+                  >
+                    Log out
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="google-login-button"
+                onClick={() => void handleGoogleLogin()}
+                disabled={authLoading || !hasAuthConfig()}
+              >
+                <span className="google-mark" aria-hidden="true">G</span>
+                {authLoading ? "Signing in..." : "Login"}
+              </button>
+            )}
           </div>
         </header>
 
         <div className="content-wrap">
+          {authError && (
+            <div className="error-banner" role="alert">
+              <CircleHelp size={18} />
+              <span>{authError}</span>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Close notification"
+                onClick={() => setAuthError("")}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
           {getDataMode() === "local" && (
             <div className="connection-banner">
               <span className="connection-dot" />
@@ -783,7 +917,7 @@ function App() {
                 <button
                   type="button"
                   className="button button-secondary add-match-button"
-                  disabled
+                  hidden={!isAdmin}
                   onClick={openNewMatch}
                 >
                   <Plus size={16} /> Add match
@@ -812,7 +946,7 @@ function App() {
                     <button
                       type="button"
                       className="button button-primary add-match-button"
-                      disabled
+                      hidden={!isAdmin}
                       onClick={openNewMatch}
                     >
                       <Plus size={16} /> Add your first match
@@ -945,7 +1079,7 @@ function App() {
                                 <button
                                   type="button"
                                   className="icon-button"
-                                  disabled
+                                  hidden={!isAdmin}
                                   aria-label={`Edit match on ${formatDate(match.date)}`}
                                   onClick={(event) => {
                                     event.stopPropagation();
@@ -957,11 +1091,11 @@ function App() {
                                 <button
                                   type="button"
                                   className="icon-button delete-action"
-                                  disabled
+                                  hidden={!isAdmin}
                                   aria-label={`Delete match on ${formatDate(match.date)}`}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    void handleDelete(match);
+                                    setDeleteTarget(match);
                                   }}
                                 >
                                   <Trash2 size={15} />
@@ -1100,7 +1234,17 @@ function App() {
               >
                 Close
               </button>
-              <button type="button" className="button button-primary" disabled>
+              <button
+                type="button"
+                className="button button-primary"
+                hidden={!isAdmin}
+                onClick={() => {
+                  if (!selectedMatch) return;
+                  const match = selectedMatch;
+                  setSelectedMatch(null);
+                  openEditMatch(match);
+                }}
+              >
                 <Edit3 size={15} /> Edit match
               </button>
             </div>
@@ -1156,7 +1300,22 @@ function App() {
                   <span>
                     Time <b>*</b>
                   </span>
-                  <input name="time" type="time" required defaultValue={editing?.time ?? "18:00"} />
+                  <input
+                    name="time"
+                    type="text"
+                    required
+                    inputMode="numeric"
+                    pattern="([01][0-9]|2[0-3]):[0-5][0-9] - ([01][0-9]|2[0-3]):[0-5][0-9]"
+                    placeholder="18:00 - 19:30"
+                    title="Enter time in the format hh:mm - hh:mm"
+                    defaultValue={
+                      editing?.time
+                        ? /^([01]\d|2[0-3]):[0-5]\d$/.test(editing.time)
+                          ? `${editing.time} - ${editing.time}`
+                          : editing.time
+                        : "18:00 - 19:30"
+                    }
+                  />
                 </label>
                 <label className="form-field">
                   <span>Venue</span>
@@ -1284,6 +1443,52 @@ function App() {
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+      {deleteTarget && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !deleting) setDeleteTarget(null);
+          }}
+        >
+          <section
+            className="delete-confirm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-confirm-title"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !deleting) setDeleteTarget(null);
+            }}
+          >
+            <div className="delete-confirm-icon">
+              <Trash2 size={22} />
+            </div>
+            <h2 id="delete-confirm-title">Delete match?</h2>
+            <p>
+              This match on <strong>{formatDateWithWeekday(deleteTarget.date)}</strong> will be
+              permanently removed.
+            </p>
+            <div className="delete-confirm-actions">
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="button delete-confirm-button"
+                onClick={() => void handleDelete(deleteTarget)}
+                disabled={deleting}
+              >
+                {deleting ? "Deleting..." : "Delete match"}
+              </button>
+            </div>
           </section>
         </div>
       )}
