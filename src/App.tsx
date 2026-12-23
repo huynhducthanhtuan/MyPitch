@@ -495,14 +495,6 @@ function App() {
               <strong>{user?.displayName ?? "Thanh Tuấn"}</strong>
               <span>{user ? "Google account" : "Player profile"}</span>
             </div>
-            <button
-              type="button"
-              className="icon-button profile-menu"
-              aria-label={user ? "Sign out" : "Profile information"}
-              onClick={user ? () => void handleLogout() : undefined}
-            >
-              {user ? <X size={17} /> : <Menu size={17} />}
-            </button>
           </div>
         </div>
       </aside>

@@ -194,9 +194,6 @@
   color: var(--ink);
   background: #f0f3ed;
 }
-.profile-menu {
-  color: #9baa9f;
-}
 .main-area {
   min-height: 100vh;
   margin-left: 238px;
@@ -1835,8 +1832,7 @@ tbody tr:hover {
   }
   .season-card > div:nth-child(2),
   .season-card > svg,
-  .profile-copy,
-  .profile-menu {
+  .profile-copy {
     display: none;
   }
   .player-profile {
@@ -1943,8 +1939,7 @@ tbody tr:hover {
     padding: 10px;
   }
   .sidebar.sidebar-open .season-card > div:nth-child(2),
-  .sidebar.sidebar-open .season-card > svg,
-  .sidebar.sidebar-open .profile-menu {
+  .sidebar.sidebar-open .season-card > svg {
     display: initial;
   }
   .sidebar.sidebar-open .season-card > div:nth-child(2) {
