@@ -533,6 +533,7 @@ function App() {
           <div className="topbar-actions">
             <div
               className={`year-menu ${yearMenuOpen ? "open" : ""}`}
+              onMouseEnter={() => setYearMenuOpen(true)}
               onMouseLeave={() => setYearMenuOpen(false)}
             >
               <span className="sr-only">Choose year</span>
@@ -553,7 +554,6 @@ function App() {
                     type="button"
                     role="option"
                     aria-selected={item === year}
-                    className={item === year ? "active" : ""}
                     key={item}
                     onClick={() => {
                       setYear(item);

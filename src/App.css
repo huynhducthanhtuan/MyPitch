@@ -342,6 +342,14 @@
   display: flex;
   align-items: center;
 }
+.year-menu::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 8px;
+}
 .year-select-wrap {
   display: flex;
   height: 35px;
@@ -381,7 +389,6 @@
   transform: translateY(-4px);
   transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
 }
-.year-menu:hover .year-dropdown,
 .year-menu.open .year-dropdown {
   visibility: visible;
   opacity: 1;
@@ -399,8 +406,7 @@
   text-align: left;
   cursor: pointer;
 }
-.year-dropdown button:hover,
-.year-dropdown button.active {
+.year-dropdown button:hover {
   background: #edf4e8;
   color: #21432f;
 }
